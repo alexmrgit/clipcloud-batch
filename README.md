@@ -21,10 +21,11 @@ and 25 free images a day with a free key.
 ## Quick start
 
 ```bash
-pipx install git+https://github.com/alexmrgit/clipcloud-batch
+pipx install clipcloud-batch
 ```
 
-(or `pip install git+https://github.com/alexmrgit/clipcloud-batch`. Python 3.9 or newer.)
+(or `pip install clipcloud-batch`, or the latest code: `pipx install git+https://github.com/alexmrgit/clipcloud-batch`.
+Python 3.9 or newer.)
 
 Get a free key at [clipcloud.cliplabs.top/panel](https://clipcloud.cliplabs.top/panel/) or in
 [@clipcloudbot](https://t.me/clipcloudbot), then:
