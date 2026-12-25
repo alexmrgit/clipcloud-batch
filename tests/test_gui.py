@@ -110,7 +110,7 @@ def test_folder_checks(app, tmp_path):
     f = tmp_path / "a-file"
     f.write_text("x")
     assert not a.api_plan(form(t3, f))["folder"]["writable"]
-    with pytest.raises(ValueError, match="Cannot write|file"):
+    with pytest.raises(ValueError, match="cannot be written|file"):
         a.api_start(form(t3, f))
     assert gui.folder_path("cats") == gui.Path.home() / "cats"
     with pytest.raises(ValueError):
@@ -174,7 +174,8 @@ def test_key_check_and_forget(app, tmp_path, monkeypatch):
     http.handlers.pop(0)
     a.api_key({"route": "direct", "key": "clip-new", "remember": True})
     assert settings.saved_keys()["direct"] == "clip-new"
-    assert oct(os.stat(settings.KEYS_FILE).st_mode & 0o777) == "0o600"
+    if os.name != "nt":
+        assert oct(os.stat(settings.KEYS_FILE).st_mode & 0o777) == "0o600"
     a.api_forget_key({"route": "direct"})
     assert "direct" not in settings.saved_keys()
 
@@ -209,7 +210,7 @@ def test_http_server_needs_token(app, tmp_path):
     base = f"http://127.0.0.1:{port}"
     try:
         page = urllib.request.urlopen(base + "/").read().decode()
-        assert 'const TOKEN = "tok"' in page
+        assert '<meta name="token" content="tok">' in page
         assert urllib.request.urlopen(base + "/example.csv").read().decode("utf-8-sig").startswith("prompt,")
 
         def post(path, body=b"{}", **h):

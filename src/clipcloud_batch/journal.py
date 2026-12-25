@@ -161,9 +161,11 @@ class Journal:
                              (key, json.dumps(value)))
 
     # --- rows ---------------------------------------------------------------------------
-    def sync(self, jobs: Iterable[Any]) -> list[str]:
+    def sync(self, jobs: Iterable[Any], prune: bool = False) -> list[str]:
         """Add rows from the table. Rows that were never sent take the new text; rows already sent
-        keep what was sent. Returns warnings."""
+        keep what was sent. prune: never-sent rows that are not in `jobs` any more are dropped
+        (the person removed them in the window). Returns warnings."""
+        jobs = list(jobs)
         warnings: list[str] = []
         now = time.time()
         with self._lock:
@@ -180,7 +182,7 @@ class Journal:
                         continue
                     same = (old["prompt"], old["style"], old["count"], old["negative"], old["name"]) == \
                            (j.prompt, j.style, j.count, j.negative, j.name)
-                    if old["state"] in (PENDING, SKIPPED):
+                    if old["state"] in (PENDING, SKIPPED) and old["history"] in (None, "", "[]"):
                         if not same or old["state"] != state:
                             self._db.execute(
                                 "UPDATE rows SET prompt=?, style=?, count=?, negative=?, name=?, state=?, error=?,"
@@ -189,6 +191,12 @@ class Journal:
                     elif not same:
                         warnings.append(f"Row {j.row} changed in the table but was already sent; "
                                         "the journal keeps the sent version.")
+                if prune:
+                    keep = {j.row for j in jobs}
+                    gone = [r[0] for r in self._db.execute(
+                        "SELECT row FROM rows WHERE state IN (?, ?) AND COALESCE(history, '[]') = '[]'", (PENDING, SKIPPED))
+                        if r[0] not in keep]
+                    self._db.executemany("DELETE FROM rows WHERE row=?", [(n,) for n in gone])
                 self._db.execute("COMMIT")
             except BaseException:
                 self._db.execute("ROLLBACK")
@@ -257,8 +265,9 @@ class Journal:
                                    "WHERE row=? AND state=?", (SENDING, route, time.time(), row, PENDING))
             return cur.rowcount == 1
 
-    def reopen(self, row: int, prompt: str | None = None) -> None:
-        """A person decided to send this row again. The old job id is kept in history."""
+    def reopen(self, row: int, prompt: str | None = None, style: str | None = None) -> None:
+        """A person decided to send this row again. The old job id is kept in history. Images the row
+        already has stay with it: the new ones are added in front of them."""
         r = self.get(row)
         if r is None:
             raise KeyError(row)
@@ -268,8 +277,8 @@ class Journal:
                          "error": r.error, "cost_usd": r.cost_usd, "free_images": r.free_images,
                          "at": time.time()})
         self.update(row, state=PENDING, remote_id=None, extra=None, submitted_at=None, finished_at=None,
-                    cost_usd=None, free_images=None, censored=0, files=None, error=None, history=hist,
-                    prompt=prompt if prompt is not None else r.prompt)
+                    cost_usd=None, free_images=None, censored=0, error=None, history=hist,
+                    prompt=prompt if prompt is not None else r.prompt, style=style or r.style)
 
     def free_used(self) -> int:
         """Free images used by this batch, including earlier tries of resent rows."""
@@ -282,7 +291,9 @@ class Journal:
     def spent_text(self) -> str:
         from .planner import usd
         free = self.free_used()
-        return f"{usd(self.spent_usd())}" + (f" and {free} free image{'s' if free != 1 else ''}" if free else "")
+        paid = self.spent_usd()
+        images = f"{free} free image{'s' if free != 1 else ''}"
+        return images if free and not paid else usd(paid) + (f" and {images}" if free else "")
 
     def recheck(self, row: int) -> None:
         """Check a started job again without sending anything (lost, failed or slow rows)."""

@@ -51,6 +51,24 @@ class Response:
         return None
 
 
+_ssl_context: ssl.SSLContext | None = None
+
+
+def ssl_context() -> ssl.SSLContext:
+    """The certificates of the system plus the ones from certifi. A Python from python.org on a Mac and
+    the packaged app have no certificates of their own, so every https request would fail."""
+    global _ssl_context
+    if _ssl_context is None:
+        ctx = ssl.create_default_context()
+        try:
+            import certifi
+            ctx.load_verify_locations(certifi.where())
+        except (ImportError, OSError):
+            pass
+        _ssl_context = ctx
+    return _ssl_context
+
+
 _NOT_SENT_REASONS = (ConnectionRefusedError, socket.gaierror, ssl.SSLCertVerificationError)
 
 
@@ -67,7 +85,7 @@ class Http:
             hdrs["Content-Type"] = "application/json"
         req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as res:
+            with urllib.request.urlopen(req, timeout=timeout, context=ssl_context()) as res:
                 return Response(res.status, res.read(), dict(res.headers.items()))
         except urllib.error.HTTPError as e:
             try:

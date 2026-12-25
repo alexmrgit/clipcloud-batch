@@ -40,7 +40,7 @@ KNOWN_STYLES: dict[str, tuple[str, int, int]] = {
     "HQ-640-1024-v": ("image-basic", 640, 1024), "HD-HQ": ("image-hd", 1024, 1024),
     "standard-2": ("image-hd", 1280, 832), "aquarelle": ("image-hd", 1024, 1024),
     "pop-art": ("image-hd", 1024, 1024), "pop-art-512": ("image-hd", 512, 512),
-    "neon-lines": ("image-hd", 1152, 896), "photo-portrait": ("image-hd", 896, 1152),
+    "neon-lines": ("image-hd", 1152, 896), "photo-portrait": ("image-hd", 1152, 896),
     "anime": ("image-hd", 1024, 1024), "baroque": ("image-hd", 1024, 1024),
     "HQ-1200-640-h": ("image-hd", 1216, 640), "HQ-1280-720-h": ("image-hd", 1280, 768),
     "oldphoto": ("image-hd-plus", 1024, 1024), "pixel-art": ("image-hd-plus", 1024, 1024),

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="token" content="__TOKEN__">
+<title>ClipCloud Batch</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <button class="brand" data-act="home" title="Start page"><img src="/icon.png" alt="" width="28" height="28"><b>ClipCloud Batch</b></button>
+  <span class="grow"></span>
+  <button class="pill" id="acct" data-act="key"><i class="dot" id="acct-dot"></i><span id="acct-text">Checking the key…</span></button>
+  <div class="menu-wrap">
+    <button class="icon" id="menu-btn" data-act="menu" aria-label="Menu" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 20 20"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg></button>
+    <div class="menu hidden" id="menu" role="menu">
+      <button role="menuitem" data-act="open-folder-dialog">Open a batch folder…</button>
+      <a role="menuitem" href="/example.csv" download="prompts-example.csv">Save an example table</a>
+      <a role="menuitem" href="https://github.com/alexmrgit/clipcloud-batch#readme" target="_blank" rel="noopener">Guide</a>
+      <a role="menuitem" href="https://github.com/alexmrgit/clipcloud-batch/issues" target="_blank" rel="noopener">Report a problem</a>
+      <button role="menuitem" class="hidden" id="menu-quit" data-act="quit">Quit</button>
+      <span class="ver">Version __VERSION__</span>
+    </div>
+  </div>
+</header>
+
+<!-- start page -->
+<main id="v-home" class="hidden">
+  <button class="card now hidden" id="now" data-act="show-batch"></button>
+
+  <section class="card connect hidden" id="connect">
+    <div>
+      <h2>Connect your ClipCloud key</h2>
+      <p>A free key makes 25 images a day. Get it at the <a href="https://clipcloud.cliplabs.top/panel/" target="_blank" rel="noopener">ClipCloud panel</a> or from <a href="https://t.me/clipcloudbot" target="_blank" rel="noopener">@clipcloudbot</a> in Telegram, then paste it here.</p>
+    </div>
+    <form id="connect-form" class="inline">
+      <input type="password" id="connect-key" placeholder="clip-…" autocomplete="off" aria-label="ClipCloud key">
+      <button class="primary" type="submit">Connect</button>
+    </form>
+    <p class="err" id="connect-err"></p>
+    <button class="link" data-act="key">I use api.market or Apify</button>
+  </section>
+
+  <section class="card">
+    <h1>New batch</h1>
+    <textarea id="paste" spellcheck="false" aria-label="Prompts" placeholder="Write or paste prompts, one per line&#10;&#10;A red fox sleeping in fresh snow&#10;A lighthouse on a rocky coast at sunset&#10;&#10;Rows copied from Excel or Google Sheets work too."></textarea>
+    <div class="bar-row">
+      <button class="primary big" id="paste-go" data-act="paste" disabled>Continue</button>
+      <button class="big" data-act="choose-file">Open a table…</button>
+      <button class="link" data-act="example">Try an example</button>
+      <span class="grow"></span>
+      <span class="hint">CSV, Excel, TSV or TXT. You can also drop the file here.</span>
+    </div>
+    <input type="file" id="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm" hidden>
+  </section>
+
+  <section id="recent-wrap" class="hidden">
+    <h2 class="out">Your batches</h2>
+    <div class="recent" id="recent"></div>
+  </section>
+</main>
+
+<!-- prompts and settings -->
+<main id="v-edit" class="hidden split">
+  <section class="rows-side">
+    <div class="title-row">
+      <button class="icon" data-act="home" aria-label="Back" title="Back"><svg viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></svg></button>
+      <div class="grow"><h1 id="e-title"></h1><p class="hint" id="e-sub"></p></div>
+      <button data-act="columns" id="btn-columns" class="hidden">Columns</button>
+      <button data-act="add-row">Add a row</button>
+    </div>
+    <div id="table-note" class="note hidden"></div>
+    <div id="bad-bar" class="note warn hidden"></div>
+    <div class="plist" id="plist"></div>
+    <button id="pmore" class="wide hidden" data-act="more-prompts"></button>
+  </section>
+
+  <aside class="card side">
+    <div class="f"><span class="lab">Style</span>
+      <button class="style-btn large" id="def-style" data-act="pick-default"></button>
+      <p class="hint" id="style-note"></p></div>
+    <div class="two">
+      <div class="f"><label class="lab" for="count">Images per prompt</label>
+        <div class="stepper"><button data-act="count-down" aria-label="Fewer">−</button><input type="number" id="count" min="1" max="10" value="1"><button data-act="count-up" aria-label="More">+</button></div></div>
+      <div class="f"><span class="lab">Format</span>
+        <div class="seg" id="fmt" role="group" aria-label="Format"><button data-v="png">PNG</button><button data-v="jpg">JPG</button><button data-v="webp">WebP</button></div></div>
+    </div>
+    <div class="f"><label class="lab" for="out">Save to</label>
+      <div class="inline"><input type="text" id="out" spellcheck="false"><button data-act="choose-out">Choose…</button></div>
+      <p class="hint" id="folder-note"></p></div>
+    <details id="more-opts"><summary>More settings</summary>
+      <div class="f"><label class="lab" for="negative">Avoid in all images</label><input type="text" id="negative" placeholder="text, watermark, blurry"></div>
+      <div class="f"><label class="lab" for="names">File names</label>
+        <select id="names"><option value="row-prompt">0007-a-red-fox</option><option value="prompt">a-red-fox</option><option value="row">0007</option><option value="style-row">A folder for each style</option></select></div>
+      <div class="two">
+        <div class="f"><label class="lab" for="cap">Spending limit, $</label><input type="number" id="cap" step="0.01" min="0" placeholder="no limit"></div>
+        <div class="f"><label class="lab" for="post">Requests at once</label><input type="number" id="post" min="1" max="20" value="5"></div>
+      </div>
+    </details>
+    <div class="price" id="price" aria-live="polite"></div>
+    <div class="go">
+      <button class="primary big wide" id="btn-start" data-act="start" disabled>Make images</button>
+      <button class="wide" id="btn-test" data-act="test" disabled>Try the first 3 rows</button>
+    </div>
+  </aside>
+</main>
+
+<!-- a batch -->
+<main id="v-batch" class="hidden">
+  <div class="title-row">
+    <button class="icon" data-act="home" aria-label="Back" title="Start page"><svg viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></svg></button>
+    <div class="grow"><h1 id="b-title"></h1><p class="hint" id="b-folder"></p></div>
+    <button data-act="open-results" title="results.csv: files, status and price of every row">Results table</button>
+    <button data-act="open-folder">Open the folder</button>
+  </div>
+  <section class="card status" id="status"></section>
+  <section id="attention" class="card hidden"><h2 id="att-title"></h2><div class="bar-row" id="att-bulk"></div><div id="att-list"></div>
+    <button id="att-more" class="wide hidden" data-act="att-more"></button></section>
+  <div class="tools">
+    <div id="filters" class="chips"></div><span class="grow"></span>
+    <input type="search" id="search" placeholder="Search prompts" aria-label="Search prompts">
+    <div class="seg" id="view" role="group" aria-label="View"><button data-v="grid">Pictures</button><button data-v="list">List</button></div>
+  </div>
+  <div id="gallery" class="gallery"></div>
+  <p class="empty hidden" id="empty"></p>
+  <button id="more" class="wide hidden" data-act="more"></button>
+  <details class="log-wrap"><summary>Log</summary><pre id="log"></pre></details>
+</main>
+
+<dialog id="d-key" aria-labelledby="k-title">
+  <form method="dialog" id="key-form">
+    <h2 id="k-title">Account</h2>
+    <div class="f"><label class="lab" for="k-route">Pay with</label><select id="k-route"></select></div>
+    <div id="k-now" class="note hidden"></div>
+    <div class="f"><label class="lab" for="k-key" id="k-lab">Key</label><input type="password" id="k-key" autocomplete="off"><p class="hint" id="k-help"></p></div>
+    <label class="check"><input type="checkbox" id="k-remember" checked><span>Remember on this computer<br><span class="hint" id="k-file"></span></span></label>
+    <p class="err" id="k-err"></p>
+    <div class="actions"><button type="button" class="link bad hidden" id="k-forget" data-act="forget-key">Forget the saved key</button><span class="grow"></span>
+      <button type="button" data-act="close-dialog">Cancel</button><button type="submit" class="primary" id="k-save">Connect</button></div>
+  </form>
+</dialog>
+
+<dialog id="d-style" class="big-dialog" aria-label="Choose a style">
+  <div class="dlg-head"><h2>Choose a style</h2><span class="grow"></span><input type="search" id="s-search" placeholder="Search" aria-label="Search styles">
+    <button class="icon" data-act="close-dialog" aria-label="Close"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
+  <div class="chips" id="s-filters"></div>
+  <div class="styles" id="s-grid"></div>
+</dialog>
+
+<dialog id="d-columns" aria-label="Columns">
+  <h2>Columns of the table</h2>
+  <p class="hint">Which column holds what.</p>
+  <div id="map-row" class="stack"></div>
+  <div class="f hidden" id="sheet-wrap"><label class="lab" for="sheet">Sheet</label><select id="sheet"></select></div>
+  <label class="check"><input type="checkbox" id="has-header"><span>The first row holds column names</span></label>
+  <div class="actions"><span class="grow"></span><button class="primary" data-act="close-dialog">Done</button></div>
+</dialog>
+
+<dialog id="d-browse" class="mid-dialog" aria-label="Choose a folder">
+  <h2 id="br-title">Choose a folder</h2>
+  <div class="chips" id="br-places"></div>
+  <div class="inline"><button data-act="br-up" id="br-up" aria-label="Up one folder">↑</button><input type="text" id="br-path" spellcheck="false" aria-label="Folder"></div>
+  <div class="br-list" id="br-list"></div>
+  <div class="actions"><button data-act="br-new" id="br-new">New folder…</button><span class="grow"></span><button data-act="close-dialog">Cancel</button><button class="primary" data-act="br-ok" id="br-ok">Choose</button></div>
+</dialog>
+
+<dialog id="d-confirm" aria-labelledby="c-title">
+  <h2 id="c-title"></h2><p id="c-text"></p>
+  <div class="actions"><span class="grow"></span><button data-act="c-no" id="c-no">Cancel</button><button class="primary" data-act="c-yes" id="c-yes">OK</button></div>
+</dialog>
+
+<dialog id="d-view" aria-label="Picture">
+  <div class="view-img"><img id="lb-img" alt="">
+    <button class="nav prev" data-act="lb-prev" aria-label="Previous"><svg viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></svg></button>
+    <button class="nav next" data-act="lb-next" aria-label="Next"><svg viewBox="0 0 20 20"><path d="M8 4l6 6-6 6"/></svg></button></div>
+  <div class="view-side">
+    <div class="title-row"><p class="hint grow" id="lb-pos"></p><button class="icon" data-act="close-dialog" aria-label="Close"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
+    <div class="f"><label class="lab" for="lb-prompt">Prompt</label><textarea id="lb-prompt" rows="5"></textarea></div>
+    <div class="f"><span class="lab">Style</span><button class="style-btn" id="lb-style" data-act="pick-view"></button></div>
+    <button class="primary wide" id="lb-again" data-act="again"></button>
+    <p class="hint">Makes a new version. The old picture stays in the folder.</p>
+    <span class="grow"></span>
+    <p class="hint wrap" id="lb-file"></p>
+    <div class="stack"><button data-act="lb-open">Open the file</button><button data-act="lb-reveal">Show in the folder</button><button data-act="lb-copy">Copy the prompt</button></div>
+  </div>
+</dialog>
+
+<div class="dropzone hidden" id="dropzone"><b>Drop the table to open it</b><span>CSV, Excel, TSV or TXT</span></div>
+<div id="toast" class="hidden" role="status"><span id="toast-text"></span><button class="hidden" id="toast-act"></button></div>
+<script src="/app.js"></script>
+</body>
+</html>

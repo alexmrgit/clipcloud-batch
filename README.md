@@ -1,214 +1,170 @@
 # ClipCloud Batch
 
-Bulk AI image generator: a table of prompts in (CSV, Excel, text or pasted rows), a folder of
-images out. A simple window plus a command line. Runs on your computer. MIT license.
+Makes AI images from a list of prompts. Paste the prompts or open a CSV or Excel table, choose a
+style, and the images are saved to a folder. Works on Windows, macOS and Linux, as an app or from the
+command line.
 
-![ClipCloud Batch: drop a table, check the rows, see the price, get a folder of images](https://raw.githubusercontent.com/alexmrgit/clipcloud-batch/main/docs/demo.gif)
+![Prompts, style, price and the start button](https://raw.githubusercontent.com/alexmrgit/clipcloud-batch/main/docs/prompts.jpg)
 
-It uses the [ClipCloud API](https://clipcloud.cliplabs.top/docs/): 35 styles, from $0.0005 per image,
-and 25 free images a day with a free key.
+The images are made by [ClipCloud](https://clipcloud.cliplabs.top/). A free key gives 25 images a day,
+paid images cost from $0.0005 each ([prices](https://clipcloud.cliplabs.top/pricing/)).
 
-- **Never pays twice.** Stop it, close the laptop, lose Wi-Fi: the next run picks up where it stopped
-  and does not send any row again.
-- **Price first.** See the cost of the whole table before anything is sent.
-- **Free-image planner.** With a free key it sends what today's 25 free images cover and keeps the
-  rest for tomorrow. One click continues the batch the next day.
-- **Any table.** CSV, Excel, TSV, a text file or rows pasted from Google Sheets. Style, count,
-  negative prompt and file name per row. Style names like "Watercolor" or "anime style" and column
-  names in several languages ("Промпт", "Stil") are understood.
-- **PNG, JPEG or WebP**, plus `results.csv` with the file, status and cost of every row.
+## Download
 
-## Quick start
+| System | File |
+|---|---|
+| Windows 10 and 11 | [ClipCloud-Batch-Windows.exe](https://github.com/alexmrgit/clipcloud-batch/releases/latest/download/ClipCloud-Batch-Windows.exe) |
+| macOS, Apple silicon (M1 and newer) | [ClipCloud-Batch-macOS-Apple-Silicon.dmg](https://github.com/alexmrgit/clipcloud-batch/releases/latest/download/ClipCloud-Batch-macOS-Apple-Silicon.dmg) |
+| macOS, Intel | [ClipCloud-Batch-macOS-Intel.dmg](https://github.com/alexmrgit/clipcloud-batch/releases/latest/download/ClipCloud-Batch-macOS-Intel.dmg) |
+| Linux, x64 | [ClipCloud-Batch-Linux-x64.tar.gz](https://github.com/alexmrgit/clipcloud-batch/releases/latest/download/ClipCloud-Batch-Linux-x64.tar.gz) |
+
+Nothing else has to be installed. The apps are not signed, so the system asks once:
+
+- **Windows:** "Windows protected your PC". Click "More info", then "Run anyway".
+- **macOS:** drag the app to Applications and open it. After the warning go to System Settings,
+  Privacy & Security, and click "Open Anyway".
+- **Linux:** unpack the file and run `./clipcloud-batch`. The window opens in your browser. To close the
+  program, choose Quit in its menu.
+
+With Python 3.9 or newer you can install it with pip instead:
 
 ```bash
 pipx install clipcloud-batch
-```
-
-(or `pip install clipcloud-batch`, or the latest code: `pipx install git+https://github.com/alexmrgit/clipcloud-batch`.
-Python 3.9 or newer.)
-
-Get a free key at [clipcloud.cliplabs.top/panel](https://clipcloud.cliplabs.top/panel/) or in
-[@clipcloudbot](https://t.me/clipcloudbot), then:
-
-```bash
 clipcloud-batch gui
 ```
 
-Paste the key in the window, or set it once: `export CLIPCLOUD_API_KEY=clip-...`
-(Windows PowerShell: `$env:CLIPCLOUD_API_KEY="clip-..."`).
+## How to use it
 
-## The window
+1. Get a key at the [ClipCloud panel](https://clipcloud.cliplabs.top/panel/) or from
+   [@clipcloudbot](https://t.me/clipcloudbot) and paste it on the start page.
+2. Paste prompts, one per line, or open a table. You can fix any row right there: the text, the style,
+   the number of images, the file name.
+3. Choose a style and a folder. The price is shown before you start.
+4. Press "Try the first 3 rows" to see how the images look, or make all of them.
 
-`clipcloud-batch gui` opens a page in your browser. It works only on your computer (127.0.0.1).
+![Choosing a style](https://raw.githubusercontent.com/alexmrgit/clipcloud-batch/main/docs/styles.jpg)
 
-1. **Prompts.** Drop a table or paste prompts, one per line. No table yet? The window has an
-   example to download.
-2. **Check the rows.** The columns are matched by name; change them if needed, and say whether the
-   first row is a header. Every row shows what will be sent, and skipped rows say why (no prompt,
-   unknown style, a comma without quotes).
-3. **Settings.** Style for rows without one, images per prompt, format, things to avoid, folder.
-4. **Price and start.** The price per style, what today's free images cover, and one Start button.
-
-![Price and free-image plan](https://raw.githubusercontent.com/alexmrgit/clipcloud-batch/main/docs/plan.jpg)
-
-While it works you see each row with its images. Click an image to see it large. Filters show
-what is done, in progress, waiting or needs attention:
-
-- **blocked by the content filter**: not charged; rewrite the prompt in place and send it again;
-- **failed**: send it again;
-- **lost**: ClipCloud answered with errors for this job, but it may still finish. Check it again for
-  free; continuing the batch also checks it once more. Sending again may pay twice, so it asks first;
-- **uncertain**: the request may have reached ClipCloud without an answer, so it may be paid.
-  It is never sent again unless you confirm.
+Images appear as they are ready. Open one to see it large, change its prompt or style and make it again.
+The old picture is kept.
 
 ![A finished batch](https://raw.githubusercontent.com/alexmrgit/clipcloud-batch/main/docs/batch.jpg)
 
-You can close the browser tab: the batch goes on while the program runs. Stopped or waiting
-batches are listed on the first page with a **Continue** button, also after a restart.
+You can stop, close the program or lose the connection at any time. Open the batch later and press the
+button to go on: rows that were already sent are not sent or charged again.
 
-![Unfinished batches on the first page](https://raw.githubusercontent.com/alexmrgit/clipcloud-batch/main/docs/continue.jpg)
+Some rows may need your decision:
+
+| Status | What happened | What you can do |
+|---|---|---|
+| Blocked | The content filter stopped the prompt. It is not charged. | Change the text and send it again |
+| Failed | The image was not made. | Send it again |
+| Lost | ClipCloud answers with an error about this image. It may still come. | Check it again for free |
+| Not sure | The connection broke while the row was being sent. It may have been charged. | Check the history in the ClipCloud panel, then decide |
+
+## The table
+
+CSV, Excel (.xlsx), TSV and TXT files work. Only the prompt column is required.
+
+| Column | What it holds | If empty |
+|---|---|---|
+| prompt | what to draw | the row is skipped |
+| style | a ClipCloud style or a common word: watercolor, photo, pixel art, vertical | the style from the settings |
+| count | number of images, 1 to 10 | 1 |
+| negative | what to avoid | the general setting |
+| filename | file name, with a folder if you like: `cats/tabby` | `0007-a-red-fox` |
+
+Other column names are recognized too (description, title, look, "Промпт", "Stil"). If a column was
+matched wrong, change it under "Columns".
+
+- A TXT file has one prompt per line.
+- A CSV file without a header row is read as one prompt per line, commas included.
+- Row numbers are the same as in Excel.
+- Save CSV files from Excel as "CSV UTF-8".
+
+The folder gets the images and `results.csv` with the file, status and price of every row. It also has a
+hidden file `.clipcloud-batch.sqlite`. Keep it until the batch is done: it remembers what was sent.
+Files that are already in the folder are never overwritten.
 
 ## Command line
 
 ```bash
-clipcloud-batch example                          # write prompts.csv to start from
-clipcloud-batch plan prompts.csv                 # price and free-image plan, sends nothing
-clipcloud-batch run prompts.csv                  # make the images into "prompts images/"
-clipcloud-batch run -o "prompts images"          # continue after a stop, a crash or the next day
-clipcloud-batch status "prompts images"          # what happened to each row
-clipcloud-batch styles                           # styles, sizes and prices
+export CLIPCLOUD_API_KEY=clip-...            # PowerShell: $env:CLIPCLOUD_API_KEY="clip-..."
+
+clipcloud-batch example                      # writes prompts.csv to start from
+clipcloud-batch plan prompts.csv             # shows the price, sends nothing
+clipcloud-batch run prompts.csv              # makes the images in "prompts images"
+clipcloud-batch run -o "prompts images"      # continues a stopped batch
+clipcloud-batch status "prompts images"      # shows the rows that are not done
+clipcloud-batch styles                       # lists styles, sizes and prices
 ```
 
-A real run of 50 rows, stopped with Ctrl+C and started again (shortened):
-
-```text
-$ clipcloud-batch run fifty.csv
-50 rows, 50 images. Full price $0.025.
-  lowquality: 50 images x $0.0005 = $0.025
-Send 50 rows? [y/N] y
-[20:32:25] row 4 sent
-...
-[20:32:39] row 51 sent
-^C
-Stopping. Requests already on the way are allowed to finish (up to two minutes), so their job ids are saved.
-Rows: sent 50
-Run again to continue: clipcloud-batch run -o "fifty images". Nothing is sent twice.
-
-$ clipcloud-batch run -o "fifty images"
-50 rows were sent before and are still being made. They are only checked, not sent again.
-[20:33:48] row 7 done -> 0007-a-bowl-of-ramen-soft-morning-light.webp
-...
-[20:36:33] row 48 done -> 0048-a-rainy-window-at-sunset.webp
-Rows: done 50
-Spent on this batch: $0.025. Results: fifty images/results.csv
-```
-
-Options for `run`:
-
-| Option | What it does |
+| Option of `run` | What it does |
 |---|---|
-| `-o folder` | output folder (default: `<table name> images` next to the table) |
+| `-o folder` | output folder |
 | `--style HD-HQ` | style for rows without one |
-| `--count 4` | images per row when the table has no count column (1 to 10) |
+| `--count 4` | images per row, 1 to 10 |
 | `--format png` | `webp` (as made), `png` or `jpg` |
-| `--free-only` | send only what today's free images cover; run again tomorrow for the rest |
-| `--max-usd 1` | stop sending when the price reaches this sum |
-| `--name "{style}/{row}"` | file name pattern: `{row}`, `{prompt}`, `{style}` |
-| `--col style=Look` | use the column "Look" for the style |
-| `--header yes` | the first row holds column names (`no`: it is a prompt; default: guessed) |
-| `--unknown-style default` | rows with a style that does not exist get `--style` instead of being skipped |
-| `--post-concurrency 5` | requests sent at the same time |
-| `-y` | start without asking |
+| `--free-only` | sends only what today's free images cover |
+| `--max-usd 1` | stops sending at this price |
+| `--name "{style}/{row}"` | file names: `{row}`, `{prompt}`, `{style}` |
+| `--col style=Look` | takes the style from the column "Look" |
+| `--header yes` | the first row holds column names (`no`: it is a prompt) |
+| `--unknown-style default` | rows with an unknown style use `--style` instead of being skipped |
+| `--sheet Name` | sheet of an Excel file |
+| `-y` | starts without asking |
 
-Fixing rows after a run (you decide, nothing is resent on its own):
+Rows with a problem are sent again only when you ask:
 
 ```bash
-clipcloud-batch censored images                  # writes censored.csv: fill new_prompt
+clipcloud-batch censored images                    # writes censored.csv, fill in new_prompt
 clipcloud-batch retry images --from images/censored.csv
-clipcloud-batch retry images --all-failed        # send failed rows again
-clipcloud-batch retry images --all-lost --recheck  # ask about the same jobs again, free
-clipcloud-batch retry images --rows 9 --resend-uncertain   # only if you checked: may pay twice
+clipcloud-batch retry images --all-failed
+clipcloud-batch retry images --all-lost --recheck  # asks about the same images again, free
+clipcloud-batch retry images --rows 9 --resend-uncertain   # may charge twice
 ```
 
-## The table
+The Linux and macOS apps accept the same commands, for example `./clipcloud-batch run prompts.csv`.
+On Windows use the pip version for the command line.
 
-Column names are found automatically (`prompt`, `description`, `title`, `style`, `look`, `count`,
-`negative`, `filename` and similar), or set with `--col`.
+## api.market and Apify
 
-| Column | What | If empty |
-|---|---|---|
-| prompt | what to draw | the row is skipped |
-| style | a ClipCloud style, or a common word like watercolor, photo, pixel art, vertical | `--style`, default HD-HQ |
-| count | images for this prompt, 1 to 10 | `--count`, default 1 |
-| negative | what to avoid | `--negative` |
-| filename | file name, may include a folder: `cats/tabby` | `0007-a-red-fox` (row and prompt) |
-
-A `.txt` file is one prompt per line (or a table, if its lines have tabs). A CSV without a header
-row is read as one whole prompt per line, commas included; add a header row to use columns.
-In Excel files `--sheet` (or the window) picks the sheet. Save CSV files as "CSV UTF-8".
-Row numbers are the row numbers you see in Excel. Files that are already in the output folder are
-never overwritten.
-
-The output folder gets the images, `results.csv` (row, status, files, cost, job id, error, hint)
-and `.clipcloud-batch.sqlite`, the job journal. Keep the journal until the batch is done.
-
-## Why not just a script
-
-A loop with `requests.post` takes a minute to write. These parts take longer, and they are where
-money gets lost:
-
-- **Nothing is paid twice.** Each row is written to the journal before its request goes out, and
-  its job id right after. After a crash the next run only checks jobs that were already started.
-  A request that may have reached the server without an answer is marked "uncertain" and is never
-  sent again on its own. Requests are repeated only when they surely did not leave your computer,
-  or the server said it started nothing. Two programs cannot work on one folder at once.
-- **Free-limit planning.** A paid balance is used first and free images after it. The planner
-  splits the table by day, and "only free images" keeps each day inside the limit.
-- **Polite to the server.** About 5 requests at once, up to 50 jobs in progress, a check every
-  30 seconds. "Too many requests" pauses all sending for a while. When the balance runs out, the key
-  stops working or the connection drops, sending stops and the rest wait.
-- **Blocked prompts** are marked, not charged, and never resent with the same text.
-- **Checked downloads.** An error page instead of an image is caught, not saved as a picture.
-- **Big tables.** Tested with 5,000 rows.
-
-## Ways to pay
-
-| Route | Key | Price |
-|---|---|---|
-| `direct` (default) | ClipCloud key `clip-...` in `CLIPCLOUD_API_KEY` | [ClipCloud prices](https://clipcloud.cliplabs.top/pricing/), 25 free a day |
-| `apimarket` | [api.market](https://api.market/) key in `API_MARKET_KEY` | api.market price per image |
-| `apify` | [Apify](https://apify.com/) token in `APIFY_TOKEN` | the Apify actor's price, billed by Apify |
-
-Pick one with `--route apimarket`, or in the window (the key dialog also guesses it from the key).
-`--key-file path` reads the key from a file. The window can remember a key in
-`~/.config/clipcloud-batch/keys.json`, stored in plain text in your user folder.
-On Apify each style has its price tier (draft, basic, HD, Full HD, 4K) plus a small fee per run.
+You can also pay through [api.market](https://api.market/) or [Apify](https://apify.com/). In the window
+click the account button at the top. On the command line add `--route apimarket` (key in
+`API_MARKET_KEY`) or `--route apify` (token in `APIFY_TOKEN`). The prices are theirs, and the free images
+work only with a ClipCloud key.
 
 ## Good to know
 
-- Jobs take 1 to 15 minutes, bigger styles longer. Rows run in parallel: 50 rows took about
-  4 minutes in our test.
-- Image links from the API are temporary, so images are downloaded as soon as they are ready.
-- A job that is not ready after 30 minutes is marked "still not ready". Continuing the batch checks
-  it again (`--max-wait` changes the limit).
-- Free images go into a slower queue than paid ones.
-- English prompts work best.
-- On a server without a screen: `clipcloud-batch gui --port 8765 --no-browser` there, then
-  `ssh -L 8765:127.0.0.1:8765 server` on your computer and open http://127.0.0.1:8765/.
+- An image takes 1 to 15 minutes. Rows are made in parallel: 50 rows took about 4 minutes in a test.
+- ClipCloud uses the paid balance first and the free images after it.
+- Free images wait in a slower queue.
+- English prompts give the best results.
+- A saved key is stored as plain text in `~/.config/clipcloud-batch/keys.json`.
+- The window is a local page on 127.0.0.1. Other computers cannot open it.
+- On a server without a screen run `clipcloud-batch gui --port 8765 --no-browser`, then
+  `ssh -L 8765:127.0.0.1:8765 server` on your computer, and open http://127.0.0.1:8765/.
 - `CLIPCLOUD_BASE_URL` sets another API address, for example the mirror
   `https://clipcloud-rumirror.clipai.pro`.
-- ClipCloud developers can add their developer id (`soft_id`) with `--soft-id N` or
-  `CLIPCLOUD_SOFT_ID`. Nothing is sent by default.
+- `--soft-id N` or `CLIPCLOUD_SOFT_ID` adds your ClipCloud developer id. It is off by default.
 
 ## Development
 
 ```bash
-python -m venv .venv && .venv/bin/pip install -e ".[test]"
+python -m venv .venv
+.venv/bin/pip install -e ".[test]"
 .venv/bin/pytest
+.venv/bin/python tools/demo.py       # the window with a pretend server: no key, no cost
 ```
 
-The tests use a fake API, no key needed. Code map: `journal.py` (row states in SQLite),
-`runner.py` (the queue), `routes.py` (direct, api.market, Apify), `planner.py` (price and free days),
-`table.py` (reading tables), `gui.py` and `gui.html` (the window).
+To build the app for your system:
+
+```bash
+pip install -r packaging/requirements.txt
+pyinstaller packaging/clipcloud-batch.spec
+```
+
+GitHub Actions builds all of them when a version tag is pushed. The code is in `src/clipcloud_batch`:
+`runner.py` sends the rows, `journal.py` remembers their state, `routes.py` talks to ClipCloud, api.market
+and Apify, `table.py` reads tables, `gui.py` and `web/` are the window, `desktop.py` is the app.
 
 License: MIT.

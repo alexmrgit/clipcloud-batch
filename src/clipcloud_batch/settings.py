@@ -117,6 +117,27 @@ def _write_json(path: Path, data: Any) -> None:
     os.replace(tmp, path)
 
 
+PREFS_FILE = CONFIG_DIR / "window.json"
+PREFS = ("style", "format", "names", "view", "post")
+
+
+def load_prefs() -> dict[str, Any]:
+    """What the window remembers between starts: the last style, format, file names and view."""
+    try:
+        data = json.loads(PREFS_FILE.read_text("utf-8"))
+        return {k: v for k, v in data.items() if k in PREFS and isinstance(v, (str, int))}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def save_prefs(new: dict[str, Any]) -> None:
+    try:
+        _write_json(PREFS_FILE, {**load_prefs(), **{k: v for k, v in new.items()
+                                                    if k in PREFS and isinstance(v, (str, int))}})
+    except OSError:
+        pass
+
+
 def add_recent(folder: Path, label: str = "", source: str = "") -> None:
     """Remember a batch folder so the window can list it. Never fails the caller."""
     try:
@@ -144,6 +165,10 @@ def forget_recent(path: str) -> None:
         pass
 
 
+def is_recent(path: str) -> bool:
+    return any(x["path"] == path for x in recent_raw())
+
+
 def list_recent() -> list[dict[str, Any]]:
     """Recent batches that still exist, with their counts. Read-only: does not lock or change them."""
     import sqlite3
@@ -156,12 +181,15 @@ def list_recent() -> list[dict[str, Any]]:
             con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True, timeout=1)
             counts = dict(con.execute("SELECT state, COUNT(*) FROM rows GROUP BY state").fetchall())
             last = con.execute("SELECT MAX(updated_at) FROM rows").fetchone()[0]
+            covers = [f[0] for f in (json.loads(x[0] or "[]") for x in con.execute(
+                "SELECT files FROM rows WHERE state=? AND files IS NOT NULL ORDER BY row LIMIT 8",
+                (J.DONE,)).fetchall()) if f][:4]
             con.close()
-        except sqlite3.Error:
+        except (sqlite3.Error, ValueError):
             continue
         total = sum(counts.values()) - counts.get(J.SKIPPED, 0)
         open_rows = sum(counts.get(s, 0) for s in (J.PENDING, J.RUNNING, J.STALLED, J.SENDING))
         problems = sum(counts.get(s, 0) for s in (J.CENSORED, J.FAILED, J.REJECTED, J.UNCERTAIN, J.LOST))
         out.append({**x, "counts": counts, "total": total, "done": counts.get(J.DONE, 0), "open": open_rows,
-                    "problems": problems, "updated": last or x.get("at")})
+                    "problems": problems, "updated": last or x.get("at"), "covers": covers})
     return out

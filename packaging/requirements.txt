@@ -1,0 +1,5 @@
+pyinstaller>=6.16,<7
+pywebview>=6.0,<7; sys_platform != "linux"
+openpyxl>=3.1
+Pillow>=11
+certifi

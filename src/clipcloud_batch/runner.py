@@ -339,7 +339,8 @@ class Runner:
             except (RouteError, OSError, RuntimeError, ValueError) as e:
                 error = str(e)
         fields: dict[str, Any] = {"finished_at": time.time(), "cost_usd": p.cost_usd,
-                                  "free_images": p.free_images, "censored": p.censored, "files": saved}
+                                  "free_images": p.free_images, "censored": p.censored,
+                                  "files": saved + [x for x in row.files if x not in saved]}
         if not p.urls:
             self.j.update(row.row, state=J.FAILED, error="Finished without images", **fields)
         elif error and not saved:

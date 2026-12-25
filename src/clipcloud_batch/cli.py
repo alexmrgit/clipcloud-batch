@@ -1,4 +1,4 @@
-"""clipcloud-batch: a table of prompts in, a folder of images out."""
+"""Make images from a list of prompts with ClipCloud."""
 from __future__ import annotations
 
 import argparse
@@ -528,7 +528,7 @@ def cmd_gui(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="clipcloud-batch", description=__doc__,
-                                epilog="Start with: clipcloud-batch gui   (a window in your browser)")
+                                epilog="clipcloud-batch gui opens the window in your browser.")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="cmd")
 

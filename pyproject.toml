@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "clipcloud-batch"
-version = "0.1.0"
-description = "Batch AI image generator: a CSV, Excel or text file of prompts in, a folder of images out (ClipCloud API)."
+version = "0.2.0"
+description = "Make AI images from a list of prompts: CSV, Excel, text or pasted rows. Window and command line, ClipCloud API."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.9"
 authors = [{ name = "alexmrgit" }]
-keywords = ["ai image generator", "bulk", "batch", "csv", "text to image", "clipcloud"]
+keywords = ["ai image generator", "bulk image generator", "batch", "csv", "excel", "text to image", "clipcloud"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Operating System :: OS Independent",
@@ -19,10 +19,11 @@ classifiers = [
     "Intended Audience :: End Users/Desktop",
     "Topic :: Multimedia :: Graphics",
 ]
-dependencies = ["openpyxl>=3.0", "Pillow>=9.0"]
+dependencies = ["openpyxl>=3.0", "Pillow>=9.0", "certifi"]
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
+window = ["pywebview>=6"]
 
 [project.urls]
 Homepage = "https://github.com/alexmrgit/clipcloud-batch"
@@ -37,7 +38,7 @@ clipcloud-batch = "clipcloud_batch.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-clipcloud_batch = ["gui.html"]
+clipcloud_batch = ["web/*", "web/styles/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

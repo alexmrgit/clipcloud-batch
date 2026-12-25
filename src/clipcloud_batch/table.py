@@ -318,21 +318,34 @@ def resolve_style(raw: str, styles: list[str]) -> str | None:
 
 def build_jobs(table: Table, mapping: dict[str, str | None], default_style: str,
                styles: list[str] | None = None, default_negative: str = "", default_count: int = 1,
-               unknown_style: str = "skip") -> list[Job]:
+               unknown_style: str = "skip", edits: dict[int, dict[str, str]] | None = None,
+               removed: set[int] | None = None, one_style: bool = False) -> list[Job]:
     """One job per data row. Bad rows get an error and are skipped (not sent).
-    unknown_style: "skip" marks rows with an unknown style; "default" uses the default style."""
+    unknown_style: "skip" marks rows with an unknown style; "default" uses the default style.
+    edits: changes made in the window, row number -> {field: new text}. A number that is not in the
+    table is a new row. removed: rows to leave out. one_style: ignore the styles of the table."""
     idx = {f: (table.headers.index(h) if h in table.headers else None) for f, h in mapping.items() if h}
     styles = list(styles or [])
     jobs: list[Job] = []
 
-    def cell(r: list[str], f: str) -> str:
-        i = idx.get(f)
-        return r[i].strip() if i is not None and i < len(r) and r[i] is not None else ""
+    edits, removed = edits or {}, removed or set()
+    lines = [table.line(n) for n in range(len(table.rows))]
+    known = set(lines)
+    source = list(zip(lines, table.rows)) + [(n, []) for n in sorted(edits) if n not in known]
 
-    for n, r in enumerate(table.rows):
-        line = table.line(n)
+    for line, r in source:
+        if line in removed:
+            continue
+        changed = edits.get(line) or {}
+
+        def cell(r: list[str], f: str, changed: dict[str, str] = changed) -> str:
+            if f in changed:
+                return str(changed[f] if changed[f] is not None else "").strip()
+            i = idx.get(f)
+            return r[i].strip() if i is not None and i < len(r) and r[i] is not None else ""
+
         prompt = " ".join(cell(r, "prompt").split())
-        raw_style = cell(r, "style")
+        raw_style = "" if one_style and "style" not in changed else cell(r, "style")
         style = raw_style or default_style
         neg = " ".join((cell(r, "negative") or default_negative).split())
         name = cell(r, "name")
@@ -365,7 +378,7 @@ def build_jobs(table: Table, mapping: dict[str, str | None], default_style: str,
                 style = resolve_style(default_style, styles) or default_style
             elif err is None:
                 err = f"unknown style {style!r}"
-        if err and len(r) > len(table.headers) > 1 and any(c.strip() for c in r[len(table.headers):]):
+        if err and not changed and len(r) > len(table.headers) > 1 and any(c.strip() for c in r[len(table.headers):]):
             err += " (the row has more cells than the header: a comma in the prompt? Put the prompt in quotes)"
         jobs.append(Job(line, prompt, style, count, neg, name, err, note))
     return jobs
