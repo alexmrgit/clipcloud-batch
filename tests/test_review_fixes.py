@@ -1,6 +1,7 @@
 """Fixes from the review of 2026-12-04 (reports/review/clipcloud-batch.md)."""
 import csv
 import http.client
+import os
 import re
 import urllib.request
 
@@ -243,7 +244,7 @@ def test_windows_names_and_russian_slugs():
 def test_recent_batches_with_odd_folder_names(tmp_path, monkeypatch):
     from clipcloud_batch import settings
     monkeypatch.setattr(settings, "RECENT_FILE", tmp_path / "recent.json")
-    folder = tmp_path / "50% #1 ?draft"
+    folder = tmp_path / ("50% #1 draft" if os.name == "nt" else "50% #1 ?draft")     # Windows forbids "?"
     j = Journal(folder)
     j.sync([Job(2, "a", "lowquality")])
     j.close()

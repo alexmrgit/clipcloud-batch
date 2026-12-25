@@ -46,7 +46,10 @@ def test_row_numbers_match_the_file_with_blank_lines(tmp_path):
 
 def test_multiline_cell_keeps_row_number(tmp_path):
     f = tmp_path / "p.csv"
-    f.write_text('prompt,style\n"a fox\nin snow",anime\nb cat,anime\n', "utf-8")
+    text = 'prompt,style\n"a fox\nin snow",anime\nb cat,anime\n'
+    f.write_bytes(text.replace("\n", "\r\n").encode())             # saved on Windows
+    assert read_table(f).rows[0][0] == "a fox\nin snow"
+    f.write_bytes(text.encode())
     t = read_table(f)
     assert t.rows[0][0] == "a fox\nin snow"
     jobs = build_jobs(t, guess_mapping(t.headers), "HD-HQ", STYLES)

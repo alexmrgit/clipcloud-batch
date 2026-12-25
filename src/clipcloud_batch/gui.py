@@ -10,6 +10,7 @@ import binascii
 import io
 import json
 import os
+import re
 import secrets
 import sqlite3
 import subprocess
@@ -69,6 +70,11 @@ def pretty(p: str | Path) -> str:
     if s == home or s.startswith(home + os.sep):
         return "~" + s[len(home):].replace(os.sep, "/")
     return s
+
+
+def forbidden_name(path: str, windows: bool = os.name == "nt") -> bool:
+    """Windows does not allow these characters in folder names. The colon after the drive letter is fine."""
+    return windows and bool(re.search(r'[<>"|?*]|(?<!^[A-Za-z]):', path))
 
 
 def can_write(p: Path) -> bool:
@@ -491,6 +497,10 @@ class App:
         if p.exists() and not p.is_dir():
             info["writable"] = False
             info["warning"] = "This is a file, not a folder."
+            return info
+        if forbidden_name(str(p)):
+            info["writable"] = False
+            info["warning"] = 'A folder name cannot contain < > " : | ? *'
             return info
         if not info["writable"]:
             info["warning"] = "This folder cannot be written to. Choose another one."

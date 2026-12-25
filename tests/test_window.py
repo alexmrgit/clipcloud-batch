@@ -255,3 +255,10 @@ def test_close_during_a_batch_is_asked_once(app, tmp_path):  # noqa: F811
     assert a.api_progress({})["close"] is False
     a.close_asked = 1.0
     assert a.api_progress({})["close"] is True and a.api_progress({})["close"] is False
+
+
+def test_folder_names_windows_forbids():
+    assert not gui.forbidden_name(r"C:\Users\me\50% #1 draft", windows=True)
+    assert gui.forbidden_name(r"C:\Users\me\what?", windows=True)
+    assert gui.forbidden_name(r"C:\Users\me\a:b", windows=True)
+    assert not gui.forbidden_name("/home/me/what?", windows=False)

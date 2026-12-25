@@ -125,7 +125,7 @@ def read_table(path: str | Path, data: bytes | None = None, sheet: str | None = 
         raise ValueError(f"{ext} files are not supported. Save the table as .xlsx or .csv.")
     if data[:4] == b"PK\x03\x04":
         raise ValueError("This looks like an Excel file with a wrong name. Save it as .xlsx.")
-    text = _decode(data)
+    text = _decode(data).replace("\r\n", "\n").replace("\r", "\n")       # also inside cells
     if ext in (".txt", ".md", ""):
         lines = [ln for ln in text.splitlines() if ln.strip()]
         if lines and sum(1 for ln in lines if "\t" in ln) >= max(1, len(lines) // 2):
