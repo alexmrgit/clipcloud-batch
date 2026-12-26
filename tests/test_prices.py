@@ -122,7 +122,7 @@ def test_apify_prices_are_asked_again_after_a_failed_read(monkeypatch):
     http.on("GET", "/v2/acts/", lambda *a: answers.pop(0))
     route = ApifyRoute("t", http=http)
     assert prices_for(route, {"HD-HQ", "anime", "lowquality"})["HD-HQ"] is None and len(http.calls) == 1
-    monkeypatch.setattr(routes, "EVENTS_RETRY", 0)
+    monkeypatch.setattr(routes, "EVENTS_RETRY", -1)     # the Windows clock may not move between two calls
     assert prices_for(route, {"HD-HQ"}) == {"HD-HQ": 0.01}
     route.per_job_usd()
     assert len(http.calls) == 2
