@@ -13,6 +13,15 @@ from typing import Iterable, Sequence
 FREE_PER_DAY = 25
 
 
+class UnknownPrice(ValueError):
+    """A spending limit cannot be kept: the price of a style is not known."""
+
+    def __init__(self, style: str):
+        super().__init__(f"The price of {style} could not be read, so the spending limit cannot be kept. "
+                         "Nothing was sent. Try again in a minute, or start without a limit.")
+        self.style = style
+
+
 def usd(x: float | None) -> str:
     """Dollars as people read them. Small prices keep their exact value (HD-HQ is $0.00475, not
     $0.0047); rounding is half up, like the ClipCloud price list."""
@@ -82,6 +91,9 @@ class Plan:
                    "left today.")
         if self.images == 0:
             return out
+        if self.total_usd is None and self.balance_usd > 0:
+            out.append("Some prices could not be read, so it is not known if the balance covers everything.")
+            return out
         if self.left_images == 0 and self.free_today == 0:
             out.append(f"The paid balance covers everything ({usd(self.paid_usd)}). "
                        "ClipCloud uses the paid balance before free images.")
@@ -96,7 +108,8 @@ class Plan:
         if self.left_images:
             when = "tomorrow" if self.free_days == 1 else \
                 f"over the next {self.free_days} days ({self.free_per_day} a day)"
-            out.append(f"The other {_n(self.left_images, 'image')}: top up {usd(self.left_usd)}, "
+            out.append(f"The other {_n(self.left_images, 'image')}: top up"
+                       + (f" {usd(self.left_usd)}" if self.left_usd is not None else "") + ", "
                        f"or send only free images now and get the rest free {when}.")
         return out
 
@@ -123,6 +136,9 @@ def make_plan(jobs: Sequence[tuple[str, int]], prices: dict[str, float | None],
     known = all(s.price is not None for s in p.styles)
     p.total_usd = round(sum(s.cost or 0 for s in p.styles) + per_job * p.rows, 6) if known else None
     if balance_usd is None:
+        return p
+    if balance_usd > 0 and not known:
+        p.left_usd = None           # what a paid balance covers cannot be told without the prices
         return p
     balance = balance_usd
     free = free_left or 0
@@ -157,10 +173,16 @@ def take_free(jobs: Iterable[tuple[int, int]], free_left: int) -> list[int]:
 
 def take_budget(jobs: Iterable[tuple[int, str, int]], prices: dict[str, float | None], max_usd: float,
                 per_job: float = 0.0) -> list[int]:
-    """Rows (row, style, count) in order until the spending cap is reached."""
+    """Rows (row, style, count) in order until the spending cap is reached. UnknownPrice if a row
+    before that point has no price: counting it as free would spend more than the cap."""
     picked, spent = [], 0.0
     for row, style, count in jobs:
-        cost = (prices.get(style) or 0) * count + per_job
+        price = prices.get(style)
+        if price is None:
+            if spent + per_job >= max_usd - 1e-9:
+                break               # nothing is left for this row at any price
+            raise UnknownPrice(style)
+        cost = price * count + per_job
         if spent + cost > max_usd + 1e-9:
             break
         spent += cost

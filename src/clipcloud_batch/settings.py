@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -11,7 +12,7 @@ from typing import Any
 from . import journal as J
 from .journal import Journal
 from .planner import Plan, make_plan
-from .routes import ROUTES, AuthError, Route, RouteError
+from .routes import PRICE_CHECKS, ROUTES, AuthError, Busy, Route, RouteError
 from .table import Job
 
 CONFIG_DIR = Path(os.environ.get("CLIPCLOUD_BATCH_CONFIG") or Path.home() / ".config" / "clipcloud-batch")
@@ -65,21 +66,36 @@ class BatchConfig:
         j.set_meta("config", self.__dict__)
 
 
+PRICE_PAUSES = (1.0, 3.0)    # seconds before a refused price check is asked again
+
+
 def prices_for(route: Route, styles: set[str]) -> dict[str, float | None]:
-    """Price per image of each style. Asked in parallel: a price check can take seconds under load."""
-    def one(s: str) -> float | None:
+    """Price per image of each style, None where it cannot be read. A few are asked at the same time
+    (a price check can take seconds), and the ones the server refused are asked again."""
+    prices: dict[str, float | None] = {}
+
+    def one(s: str) -> bool:
+        """False: worth asking again."""
+        prices[s] = None
         try:
-            return route.price_usd(s)
+            prices[s] = route.price_usd(s)
         except AuthError:
             raise
+        except Busy:
+            return False
         except (RouteError, OSError):
-            return None
+            pass
+        return True
 
     names = sorted(styles)
-    if len(names) <= 1:
-        return {s: one(s) for s in names}
-    with ThreadPoolExecutor(max_workers=min(8, len(names))) as pool:
-        return dict(zip(names, pool.map(one, names)))
+    for pause in (*PRICE_PAUSES, None):
+        if not names:
+            break
+        with ThreadPoolExecutor(max_workers=min(PRICE_CHECKS, len(names))) as pool:
+            names = [s for s, ok in zip(names, pool.map(one, names)) if not ok]
+        if names and pause:
+            time.sleep(pause)
+    return prices
 
 
 def plan_rows(route: Route, rows: list[Any]) -> tuple[Plan, dict[str, float | None]]:
@@ -144,7 +160,7 @@ def add_recent(folder: Path, label: str = "", source: str = "") -> None:
         folder = Path(folder).expanduser().resolve()
         items = [x for x in recent_raw() if x.get("path") != str(folder)]
         items.insert(0, {"path": str(folder), "label": label or str(folder), "source": Path(source).name,
-                         "at": int(__import__("time").time())})
+                         "at": int(time.time())})
         _write_json(RECENT_FILE, items[:RECENT_MAX])
     except (OSError, ValueError):
         pass

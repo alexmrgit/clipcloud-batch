@@ -216,11 +216,9 @@ def _run_batch(args: argparse.Namespace, out_dir: Path, resuming: bool, j: Journ
         if args.max_usd < 0:
             out("--max-usd must be 0 or more.")
             return 2
-        prices = prices_for(route, {r.style for r in pending})
-        if any(prices.get(r.style) is None for r in pending):
-            out("Some prices are unknown on this route, so the spending cap counts them as $0.")
-        picked = take_budget([(r.row, r.style, r.count) for r in pending if only is None or r.row in only],
-                             prices, args.max_usd, route.per_job_usd())
+        rows = [r for r in pending if only is None or r.row in only]
+        prices = prices_for(route, {r.style for r in rows})
+        picked = take_budget([(r.row, r.style, r.count) for r in rows], prices, args.max_usd, route.per_job_usd())
         only = set(picked)
         out(f"Spending cap {usd(args.max_usd)}: sending {len(only)} of {len(pending)} rows.")
     send = [r for r in pending if only is None or r.row in only]

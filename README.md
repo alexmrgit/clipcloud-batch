@@ -105,7 +105,7 @@ clipcloud-batch styles                       # lists styles, sizes and prices
 | `--count 4` | images per row, 1 to 10 |
 | `--format png` | `webp` (as made), `png` or `jpg` |
 | `--free-only` | sends only what today's free images cover |
-| `--max-usd 1` | stops sending at this price |
+| `--max-usd 1` | sends rows only up to this price; if a price cannot be read, sends nothing |
 | `--name "{style}/{row}"` | file names: `{row}`, `{prompt}`, `{style}` |
 | `--col style=Look` | takes the style from the column "Look" |
 | `--header yes` | the first row holds column names (`no`: it is a prompt) |

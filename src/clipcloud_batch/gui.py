@@ -29,7 +29,7 @@ from . import __version__
 from . import journal as J
 from .journal import Journal
 from .output import FORMATS, rephrase_hint, write_results
-from .planner import take_budget, take_free, usd
+from .planner import UnknownPrice, take_budget, take_free, usd
 from .routes import KNOWN_STYLES, ROUTES, Route, RouteError, make_route, soft_id_from_env
 from .runner import Runner, Settings
 from .settings import (BatchConfig, add_recent, find_key, forget_recent, is_recent, list_recent, plan_rows,
@@ -270,9 +270,9 @@ class App:
             cap = float(max_usd)
             if cap < 0:
                 raise ValueError("The spending limit must be 0 or more.")
-            prices = prices_for(route, {r.style for r in pending})
-            only = set(take_budget([(r.row, r.style, r.count) for r in pending if only is None or r.row in only],
-                                   prices, cap, route.per_job_usd()))
+            rows = [r for r in pending if only is None or r.row in only]
+            prices = prices_for(route, {r.style for r in rows})
+            only = set(take_budget([(r.row, r.style, r.count) for r in rows], prices, cap, route.per_job_usd()))
             notes.append(f"Spending limit {usd(cap)}: sending {len(only)} of {everything} rows.")
             if len(only) < len(pending) and not self._held_next:
                 self._held_next = "cap"
@@ -346,10 +346,11 @@ class App:
         return {"styles": ordered(self.style_list(body.get("route")))}
 
     def api_prices(self, body: dict) -> dict:
-        """The price of one image in every style."""
+        """The price of one image in every style. all: no price is missing."""
         route = self.route(body.get("route"))
         prices = prices_for(route, {s["name"] for s in self.styles(route)})
-        return {"prices": {k: usd(v) for k, v in prices.items() if v is not None}}
+        return {"prices": {k: usd(v) for k, v in prices.items() if v is not None},
+                "all": all(v is not None for v in prices.values())}
 
     # --- table --------------------------------------------------------------------------
     def api_table(self, body: dict) -> dict:
@@ -473,7 +474,8 @@ class App:
                             "balance_usd_text": usd(plan.balance_usd) if plan.balance_usd is not None else "",
                             "free_left": plan.free_left, "paid_images": plan.paid_images,
                             "free_today": plan.free_today, "left_images": plan.left_images,
-                            "left_usd": plan.left_usd, "left_usd_text": usd(plan.left_usd), "free_days": plan.free_days},
+                            "left_usd": plan.left_usd,
+                            "left_usd_text": usd(plan.left_usd) if plan.left_usd is not None else "", "free_days": plan.free_days},
                 "folder": folder, "route": route.name,
                 "styles": [{"style": s.style, "images": s.images, "price": usd(s.price), "cost": usd(s.cost)}
                            for s in plan.styles],
@@ -958,6 +960,8 @@ def make_handler(app: App, token: str, port_ref: dict | None = None):
                 if not isinstance(body, dict):
                     raise ValueError("Bad request.")
                 return self._json(200, getattr(app, fn)(body))
+            except UnknownPrice as e:
+                return self._json(400, {"error": str(e), "again": True})
             except (RouteError, J.BatchBusy, ValueError, KeyError, OSError) as e:
                 return self._json(400, {"error": str(e)})
             except sqlite3.DatabaseError as e:

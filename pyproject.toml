@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "clipcloud-batch"
-version = "0.2.0"
+version = "0.2.1"
 description = "Make AI images from a list of prompts: CSV, Excel, text or pasted rows. Window and command line, ClipCloud API."
 readme = "README.md"
 license = "MIT"

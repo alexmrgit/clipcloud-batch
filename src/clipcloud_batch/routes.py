@@ -50,6 +50,8 @@ KNOWN_STYLES: dict[str, tuple[str, int, int]] = {
     "HQ-4K-h": ("image-4k", 3840, 2048), "HQ-1920-1024-h": ("image-4k", 1920, 1024),
     "HQ-1024-1920-v": ("image-4k", 1024, 1920),
 }
+PRICE_CHECKS = 3             # price checks at the same time: ClipCloud refuses some of them at about 8
+EVENTS_RETRY = 10            # seconds before unread Apify prices are asked again
 POST_TIMEOUT = 60            # under load ClipCloud may hold a POST for 18-35 s
 
 
@@ -130,6 +132,7 @@ class Route:
     def __init__(self, http: Http | None = None):
         self.http = http or Http()
         self._prices: dict[str, float | None] = {}
+        self._price_gate = threading.Semaphore(PRICE_CHECKS)
 
     # --- to implement -------------------------------------------------------------------
     def submit(self, prompt: str, style: str, count: int = 1, negative: str = "") -> Submitted:
@@ -142,7 +145,8 @@ class Route:
         raise NotImplementedError
 
     def price_usd(self, style: str) -> float | None:
-        """Price of one image of this style in US dollars, or None if the route cannot tell."""
+        """Price of one image of this style in US dollars, or None if the route cannot tell.
+        Busy: the server refused the question, ask again in a moment."""
         return None
 
     def per_job_usd(self) -> float:
@@ -284,7 +288,9 @@ class DirectRoute(Route):
         return [s for s in data.get("styles", []) if isinstance(s, dict) and s.get("name")]
 
     def price_usd(self, style):
-        if style not in self._prices:
+        with self._price_gate:              # shared by every plan and price list asked at the moment
+            if style in self._prices:
+                return self._prices[style]
             body = {"prompt": "price check", "styleName": style, "count": 1, "check_cost": True}
             try:
                 res = self.http.request("POST", self.base + "/api/creation", self._h(), body, POST_TIMEOUT)
@@ -292,9 +298,15 @@ class DirectRoute(Route):
                 raise RouteError(f"Could not get the price: {e}") from e
             data = res.json() if isinstance(res.json(), dict) else {}
             if not res.ok or not isinstance(data.get("cost"), (int, float)):
-                raise RouteError(f"Could not get the price of {style}: {_msg(res)}")
+                msg = _msg(res)
+                text = f"Could not get the price of {style}: {msg}"
+                if res.status in (401, 403):
+                    raise AuthError(text)
+                if "is invalid" in msg:        # an unknown style: asking again gives the same answer
+                    raise RouteError(text)
+                raise Busy(text)
             self._prices[style] = round(float(data["cost"]) * CREDIT_USD, 6)
-        return self._prices[style]
+            return self._prices[style]
 
     def balance(self):
         res = self._get(self.base + "/api/users/mybalance", self._h())
@@ -320,6 +332,7 @@ class ApiMarketRoute(Route):
         self.base = base.rstrip("/")
         self.wait = wait
         self._gone: dict[str, int] = {}
+        self._list_lock = threading.Lock()
 
     def _h(self):
         return {"x-api-market-key": self.key}
@@ -391,15 +404,16 @@ class ApiMarketRoute(Route):
         if not res.ok or not isinstance(data, dict):
             raise RouteError(f"Could not get styles: {_msg(res)}")
         out = [s for s in data.get("styles", []) if isinstance(s, dict) and s.get("name")]
-        for s in out:
-            if isinstance(s.get("usd_per_image"), (int, float)):
-                self._prices[s["name"]] = float(s["usd_per_image"])
+        # in one step: another thread must not see half of the list
+        self._prices = {s["name"]: float(s["usd_per_image"]) for s in out
+                        if isinstance(s.get("usd_per_image"), (int, float))}
         return out
 
     def price_usd(self, style):
-        if not self._prices:
-            self.styles()
-        return self._prices.get(style)
+        with self._list_lock:               # one request for the list, not one per style
+            if not self._prices:
+                self.styles()
+            return self._prices.get(style)
 
 
 class ApifyRoute(Route):
@@ -417,7 +431,8 @@ class ApifyRoute(Route):
         self.actor = actor.replace("/", "~")
         self.base = base.rstrip("/")
         self._gone: dict[str, int] = {}
-        self._events: dict[str, float] | None = None
+        self._events: dict[str, float] = {}
+        self._events_failed = float("-inf")  # when the prices could not be read
         self._events_lock = threading.Lock()
 
     def _h(self):
@@ -516,8 +531,10 @@ class ApifyRoute(Route):
 
     def _prices_per_event(self) -> dict[str, float]:
         with self._events_lock:             # prices are asked from several threads at once
-            if self._events is None:
+            # a failed read is not kept: the prices would stay unknown until the program is closed
+            if not self._events and time.monotonic() - self._events_failed > EVENTS_RETRY:
                 self._events = self._read_events()
+                self._events_failed = float("-inf") if self._events else time.monotonic()
             return self._events
 
     def _read_events(self) -> dict[str, float]:

@@ -10,7 +10,7 @@ const ICON_MORE = '<svg viewBox="0 0 20 20"><path d="M5 8l5 5 5-5"/></svg>';
 const PAGE = 200;
 
 const S = {
-  view: "", routes: [], route: "direct", account: null, styles: [], prices: {}, keysFile: "", app: false,
+  view: "", routes: [], route: "direct", account: null, styles: [], prices: {}, pricesAsked: {}, keysFile: "", app: false,
   // the table being prepared
   table: null, mapping: {}, edits: {}, removed: new Set(), nextRow: 0, oneStyle: false, unknownDefault: false, onlyBad: false,
   limit: PAGE, open: new Set(), style: "HD-HQ", fmt: "png", preview: null, plan: null, planSeq: 0, pvSeq: 0, outTouched: false,
@@ -27,7 +27,7 @@ async function api(path, body) {
     r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json", "X-Token": TOKEN}, body: JSON.stringify(body || {})});
   } catch (e) { throw new Error("The program is closed. Start it again to go on."); }
   const data = await r.json().catch(() => ({error: "Unexpected answer (HTTP " + r.status + ")"}));
-  if (!r.ok) throw new Error(data.error || "HTTP " + r.status);
+  if (!r.ok) throw Object.assign(new Error(data.error || "HTTP " + r.status), {again: !!data.again});
   return data;
 }
 let toastTimer;
@@ -134,10 +134,15 @@ async function loadStyles() {
   renderSettings();
 }
 async function loadPrices() {
-  if (!(S.account && S.account.ok) || S.prices[S.route]) return;
   const route = S.route;
-  S.prices[route] = {};
-  try { S.prices[route] = (await api("/api/prices", {route})).prices; } catch (e) { delete S.prices[route]; }
+  if (!(S.account && S.account.ok) || S.pricesAsked[route]) return;
+  const asked = S.pricesAsked[route] = {};
+  let all = false;
+  try {
+    const d = await api("/api/prices", {route});
+    if (S.pricesAsked[route] === asked) { S.prices[route] = d.prices; all = d.all; }
+  } catch (e) { /* asked again the next time the prices are needed */ }
+  if (!all && S.pricesAsked[route] === asked) delete S.pricesAsked[route];
 }
 const price = (style) => (S.prices[S.route] || {})[style] || "";
 const KEY_HELP = {
@@ -165,7 +170,7 @@ async function useKey(route, key, remember) {
   else if (!(S.routes.find((r) => r.name === route) || {}).has_key) throw new Error("Paste the key first.");
   S.route = route;
   S.routes = (await api("/api/state")).routes.filter((r) => !r.disabled);
-  delete S.prices[route]; $("connect-err").textContent = "";
+  delete S.prices[route]; delete S.pricesAsked[route]; $("connect-err").textContent = "";
   await refreshAccount();
 }
 
@@ -324,6 +329,7 @@ function renderSettings() {
 function seg(id, v) { [...$(id).children].forEach((b) => { b.classList.toggle("on", b.dataset.v === v); b.setAttribute("aria-pressed", b.dataset.v === v); }); }
 
 // ---------------------------------------------------------------- price and start
+const AGAIN = '<button data-act="replan">Try again</button>';
 async function plan() {
   if (!S.table) return;
   const box = $("price"), start = $("btn-start"), test = $("btn-test");
@@ -339,7 +345,7 @@ async function plan() {
   const seq = ++S.planSeq;
   let p;
   try { p = await api("/api/plan", form()); }
-  catch (e) { if (seq === S.planSeq) { setHtml(box, `<p class="err">${esc(e.message)}</p>`); start.textContent = "Make images"; test.classList.add("hidden"); } return; }
+  catch (e) { if (seq === S.planSeq) { setHtml(box, e.again ? `<div class="note bad"><span>${esc(e.message)} ${AGAIN}</span></div>` : `<p class="err">${esc(e.message)}</p>`); start.textContent = "Make images"; test.classList.add("hidden"); } return; }
   if (seq !== S.planSeq) return;
   S.plan = p;
   const sm = p.summary, f = p.folder, notes = [], direct = p.route === "direct";
@@ -364,6 +370,7 @@ async function plan() {
   else if (nothing) notes.push(["", 'Everything in this table is already made. <button data-act="open-made">Show the images</button>' + fresh("Make again in a new folder")]);
   if (p.sent_before && !nothing) html += `<div class="line"><span>Already made</span><span>${plural(p.sent_before, "row")}</span></div>`;
   (p.notes || []).filter((n) => !n.startsWith("Free today")).forEach((n) => notes.push(["", esc(n)]));
+  if (p.send_rows && !p.send_usd_text && !allFree) notes.push(["warn", `Some prices could not be read. ${AGAIN}`]);
   if (S.running) { notes.push(["", "Another batch is being made. Wait for it or stop it first."]); blocked = true; }
   setHtml(box, html + notes.map(([c, t]) => `<div class="note ${c}"><span>${t}</span></div>`).join(""));
   if (document.activeElement !== $("out")) $("out").scrollLeft = $("out").scrollWidth;      // the end of the path says more
@@ -634,6 +641,7 @@ async function makeAgain() {
 
 // ---------------------------------------------------------------- actions
 const ACT = {
+  replan: () => { setHtml($("price"), '<p class="hint">Asking for the price…</p>'); return plan(); },
   home: goHome,
   key: openKey,
   menu: () => { const h = $("menu").classList.toggle("hidden"); $("menu-btn").setAttribute("aria-expanded", !h); },
